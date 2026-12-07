@@ -237,7 +237,6 @@ GameObject:
   - component: {fileID: 401761377}
   - component: {fileID: 401761376}
   - component: {fileID: 401761375}
-  - component: {fileID: 401761374}
   m_Layer: 5
   m_Name: Beat
   m_TagString: Untagged
@@ -245,18 +244,6 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &401761374
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 401761373}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: ee9b24e29f82e864186df6ec8a82bd2a, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
 --- !u!114 &401761375
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -486,7 +473,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "\u0411\u0438\u0442\u043E"
+  m_Text: Pass
 --- !u!222 &484450294
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -546,12 +533,11 @@ MonoBehaviour:
   _table: {fileID: 1218016128}
   _beat: {fileID: 401761373}
   _startButton: {fileID: 460637526}
-  _deckPoint: {fileID: 1218016129}
   _canvas: {fileID: 2045474579}
   _trump: {fileID: 2646881174718878742}
-  _checkStep: {fileID: 0}
-  amountInGame: 
-  trump: 0
+  _passButton: {fileID: 1540500765}
+  _takeButton: {fileID: 1797014287}
+  _restartButton: {fileID: 1872981166}
 --- !u!20 &519420031
 Camera:
   m_ObjectHideFlags: 0
@@ -679,7 +665,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "\u041C\u043E\u0435"
+  m_Text: Restart
 --- !u!222 &595757228
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -850,7 +836,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 519420030}
-        m_TargetAssemblyTypeName: Deck, Assembly-CSharp
+        m_TargetAssemblyTypeName: FoolGame.Deck, FoolGame.Runtime
         m_MethodName: PullCard
         m_Mode: 1
         m_Arguments:
@@ -969,7 +955,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: "\u041D\u0435\u0442\u0443"
+  m_Text: Take
 --- !u!222 &867599407
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -1099,7 +1085,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: -2, y: -19}
-  m_SizeDelta: {x: 1916.2495, y: 115.78708}
+  m_SizeDelta: {x: 1916.2495, y: 330}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1218016130
 MonoBehaviour:
@@ -1326,7 +1312,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 519420030}
-        m_TargetAssemblyTypeName: Deck, Assembly-CSharp
+        m_TargetAssemblyTypeName: FoolGame.Deck, FoolGame.Runtime
         m_MethodName: Beat
         m_Mode: 1
         m_Arguments:
@@ -1491,9 +1477,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   _deck: {fileID: 519420030}
-  _table: {fileID: 1218016133}
-  _table1: {fileID: 401761374}
-  checkCard: 1
 --- !u!1 &1797014285
 GameObject:
   m_ObjectHideFlags: 0
@@ -1577,7 +1560,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 1574816668}
-        m_TargetAssemblyTypeName: Bot, Assembly-CSharp
+        m_TargetAssemblyTypeName: FoolGame.Bot, FoolGame.Runtime
         m_MethodName: NoMore
         m_Mode: 1
         m_Arguments:
@@ -1709,7 +1692,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 519420030}
-        m_TargetAssemblyTypeName: Deck, Assembly-CSharp
+        m_TargetAssemblyTypeName: FoolGame.Deck, FoolGame.Runtime
         m_MethodName: PullCard
         m_Mode: 1
         m_Arguments:
