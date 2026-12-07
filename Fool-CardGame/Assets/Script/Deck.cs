@@ -1,238 +1,212 @@
-﻿using UnityEngine;
-using System.Collections.Generic;
-using UnityEngine.UI;
-using System;
 using System.Collections;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
-public class Deck : MonoBehaviour
+namespace FoolGame
 {
-    private int _amountCard = 9;
-    [SerializeField] private GameObject _cardPrefab;
-    [SerializeField] private Sprite[] _suitImage = new Sprite[4]; //0-club 1-spade 2-heart 3 diamond
-    [SerializeField] private Transform [] _handPoint; //0-my 1-bot
-    [SerializeField] private GameObject _table;
-    [SerializeField] private GameObject _beat;
-    [SerializeField] private GameObject _startButton;
-    [SerializeField] private Transform _deckPoint;
-    [SerializeField] private Transform _canvas;
-    [SerializeField] private Transform _trump;
-    [SerializeField] private CheckStep _checkStep;
-    public int[] amountInGame;
-    public int trump;
-    
-    GameObject newCard;
-    int randomSuit;
-    int randomAmount;
-
-    public Dictionary<int,bool>[] suit = new Dictionary<int,bool>[4];//true-in Deck  false-in hand or hang up
-    
-
-    private void Start()
+    public sealed class Deck : MonoBehaviour
     {
-        
-        for (int j = 0; j < suit.Length; j++)
+        private const float ThinkTime = 0.55f;
+        private const float HudWidth = 1300f;
+        private const float HudHeight = 48f;
+        private const float HudY = 258f;
+        private const int HudFontSize = 28;
+
+        [SerializeField] private GameObject _cardPrefab;
+        [SerializeField] private Sprite[] _suitImage;
+        [SerializeField] private RectTransform[] _handPoint;
+        [SerializeField] private GameObject _table;
+        [SerializeField] private GameObject _beat;
+        [SerializeField] private GameObject _startButton;
+        [SerializeField] private RectTransform _canvas;
+        [SerializeField] private RectTransform _trump;
+        [SerializeField] private Button _passButton;
+        [SerializeField] private Button _takeButton;
+        [SerializeField] private Button _restartButton;
+
+        private readonly BotStrategy _strategy = new BotStrategy();
+        private Match _match;
+        private RoundView _view;
+        private Table _dropZone;
+        private Text _status;
+        private Coroutine _botTurn;
+        private Card _dragged;
+        private bool _ready;
+
+        public RectTransform DragLayer => _canvas;
+
+        private void Awake()
         {
-            suit[j] = new Dictionary<int, bool>();
-            int amount = 6;
-            for (int i = 0; i < _amountCard; i++)
+            _ready = _cardPrefab != null && _cardPrefab.GetComponent<Card>() != null &&
+                _suitImage != null && _suitImage.Length == Match.SuitCount && _handPoint != null &&
+                _handPoint.Length == 2 && _handPoint[0] != null && _handPoint[1] != null &&
+                _table != null && _beat != null && _trump != null && _canvas != null &&
+                _startButton != null && _passButton != null && _takeButton != null && _restartButton != null;
+
+            if (!_ready || !_table.TryGetComponent(out _dropZone) ||
+                !_table.TryGetComponent(out RectTransform table) || !_beat.TryGetComponent(out RectTransform beat))
             {
-                suit[j].Add(amount, true);
-                amount++;
+                _ready = false;
+                Debug.LogError("FoolGame scene bindings are incomplete.", this);
+                return;
             }
-        }
-        
 
-    }
-    public void AddAmount(int amount)
-    {
-        Array.Resize(ref amountInGame, amountInGame.Length + 1);
-        amountInGame[amountInGame.Length - 1] = amount;
-    }
-    public void ClearAmount()
-    {
-      Array.Resize(ref amountInGame, 0);
-    }
-    public void Beat()
-    { 
-        bool check=false;
-    
-               
-        for (int i = 0; i < _table.transform.childCount; i++)
+            _status = CreateStatus();
+            _view = new RoundView(this, _cardPrefab, _suitImage, _handPoint, table, beat, _trump);
+            Refresh();
+        }
+
+        private void OnDisable()
         {
-                      
-                if (!check)
-                {
-                    check = _table.transform.GetChild(i).GetComponent<Card>().needForBeat;
-                    
-                }
-            
+            if (_botTurn != null)
+                StopCoroutine(_botTurn);
+            _botTurn = null;
+            _dragged = null;
         }
-        if (!check)
+
+        private void OnEnable()
         {
-            DestroyBeat();
-            ClearAmount();
+            if (_ready)
+                Advance();
         }
-        
-    }
 
-    private void DestroyBeat()
-    {
-        for (int i = 0; i < _table.transform.childCount; i++)
+        public void PullCard()
         {
-            Destroy(_table.transform.GetChild(i).gameObject);
+            if (!_ready || _dragged != null)
+                return;
+
+            if (_botTurn != null)
+                StopCoroutine(_botTurn);
+            _botTurn = null;
+            _match = new Match(new System.Random());
+            _startButton.SetActive(false);
+            Advance();
         }
-        for (int j = 0; j < _beat.transform.childCount; j++)
+
+        public bool CanPlay(Card card)
         {
-            Destroy(_beat.transform.GetChild(j).gameObject);
-            
+            return _match != null && _match.CanPlay(Match.Player, card.Value);
         }
-        CheckCardInHand();
-    }
 
-    public void Take()
-    {
-        CheckCardInHand();
-    }
-    public void PullCard()
-    {
-        _startButton.SetActive(false);
-        StartCoroutine(Turn());
-    }
-    private void Trump()
-    {
-        Vector3 spawnPosition = _trump.position+new Vector3(1,0,0);
-        newCard= Instantiate(_cardPrefab, spawnPosition, Quaternion.Euler(0, 0, -90));
-        
-        newCard.transform.SetParent(_canvas, false);
-        newCard.transform.position = spawnPosition;
-        _trump.SetParent(newCard.transform);
-        
-        AppointCard();
-
-        trump = newCard.GetComponent<Card>().dataCard[0];
-
-        
-    }
-
-    public IEnumerator Go(int numberHand)
-    {
-        
-        while (newCard.transform.position != _handPoint[numberHand].position)
+        public bool TryStartDrag(Card card)
         {
+            if (_dragged != null)
+                return false;
 
-            yield return new WaitForFixedUpdate();
-            newCard.transform.position = Vector3.MoveTowards(newCard.transform.position, _handPoint[numberHand].position, 3f);
+            _dragged = card;
+            _passButton.interactable = false;
+            _takeButton.interactable = false;
+            return true;
         }
-        newCard.transform.SetParent(_handPoint[numberHand]);
-        
-    }
-    IEnumerator Turn()
-    {
-        int numberHand=0;
-        for (int i = 0; i < 12; i++)
+
+        public void EndDrag(Card card)
         {
-            switch (numberHand)
-            {
-                case 0:
-                    numberHand = 1;
-                    break;
-                case 1:
-                    numberHand = 0;
-                    break;
-
-            }
-            TakeCard(1,numberHand);
-            
-            yield return StartCoroutine(Go(numberHand));
+            if (_dragged == card)
+                _dragged = null;
         }
-        Trump();
-    }
 
-    public void CheckCardInHand()
-    {
-        StartCoroutine(Check());
-        IEnumerator Check()
+        public bool TryPlay(Card card)
         {
-            int fullHand = 6;
-            for (int i = 0; i < 2; i++)
-            {
-                int neededCard = fullHand - _handPoint[i].childCount;
+            if (_dragged != null || _match == null || !_match.Play(Match.Player, card.Value))
+                return false;
 
-                if (neededCard > 0)
-                {
-                    for (int j = 0; j < neededCard; j++)
-                    {
-                        TakeCard(1, i);
-                        yield return StartCoroutine(Go(i));
-                    }
-                }
-            }
+            Advance();
+            return true;
         }
-        
-    }
-    private void TakeCard(int quantity,int numberHand)
-    {
-        StartCoroutine(Wait());
-        IEnumerator Wait()
+
+        public bool IsOverTable(PointerEventData pointer) => _dropZone.Contains(pointer);
+
+        public void Beat()
         {
-            
-            for (int i = 0; i < quantity; i++)
-            {
-                
-                newCard = Instantiate(_cardPrefab, _deckPoint.position, Quaternion.identity);
-                newCard.transform.SetParent(_canvas, false);
-                AppointCard();
-                newCard.transform.position = new Vector3(newCard.transform.position.x, newCard.transform.position.x, 0);
-                StartCoroutine(Go(numberHand));
-                yield return new WaitForEndOfFrame();
-
-            }
+            if (_dragged == null && _match != null && _match.Pass(Match.Player))
+                Advance();
         }
-    }
-    private void AppointCard()
-    {
 
-        bool toRemove = false; ;
-        
-        string amount = "";
-        do
+        public void Take()
         {
-            randomSuit = UnityEngine.Random.Range(0, 4);
-
-            randomAmount = UnityEngine.Random.Range(6, 15);
-            suit[randomSuit].TryGetValue(randomAmount, out toRemove);
-
+            if (_dragged == null && _match != null && _match.Take(Match.Player))
+                Advance();
         }
-        while (!toRemove);
 
-        newCard.transform.GetChild(0).GetComponent<Image>().sprite = _suitImage[randomSuit];
-        newCard.GetComponent<Card>().dataCard[0] = randomSuit;
-        newCard.GetComponent<Card>().dataCard[1] = randomAmount;
-        switch (randomAmount)
+        public void Refresh()
         {
-            case 11:
-                amount = "J";
-                break;
-            case 12:
-                amount = "Q";
-                break;
-            case 13:
-                amount = "K";
-                break;
-            case 14:
-                amount = "A";
-                break;
-            default:
-                amount = Convert.ToString(randomAmount);
-                break;
-        }
-        newCard.transform.GetChild(1).GetComponent<Text>().text = amount;
-        suit[randomSuit].Remove(randomAmount);
+            if (!_ready)
+                return;
 
+            if (_match != null)
+                _view.Render(_match);
+            _restartButton.interactable = _match != null;
+            _passButton.interactable = _dragged == null && _match != null &&
+                _match.State == RoundState.FinishAttack && _match.ActiveSeat == Match.Player;
+            _takeButton.interactable = _dragged == null && _match != null &&
+                _match.State == RoundState.Defend && _match.ActiveSeat == Match.Player;
+            _status.text = DescribeMatch();
+        }
+
+        private void Advance()
+        {
+            Refresh();
+            if (_botTurn == null && _match != null && _match.State != RoundState.Finished &&
+                _match.ActiveSeat == Match.Opponent && isActiveAndEnabled)
+                _botTurn = StartCoroutine(PlayBotTurn());
+        }
+
+        private IEnumerator PlayBotTurn()
+        {
+            Match active = _match;
+            yield return new WaitForSecondsRealtime(ThinkTime);
+
+            _botTurn = null;
+            if (active != _match || active.State == RoundState.Finished || active.ActiveSeat != Match.Opponent)
+                yield break;
+
+            CardValue? card = _strategy.Choose(active, Match.Opponent);
+            if (card.HasValue)
+                active.Play(Match.Opponent, card.Value);
+            else if (active.State == RoundState.Defend)
+                active.Take(Match.Opponent);
+            else
+                active.Pass(Match.Opponent);
+
+            Advance();
+        }
+
+        private string DescribeMatch()
+        {
+            if (_match == null)
+                return "Fool • Press Start";
+            if (_match.State == RoundState.Finished)
+                return (_match.Winner == Match.Player ? "You win!" :
+                    _match.Winner == Match.Opponent ? "You are the fool." : "Draw.") + "  •  Restart to play again";
+
+            string action;
+            if (_match.ActiveSeat == Match.Opponent)
+                action = "Opponent is playing";
+            else if (_match.State == RoundState.Defend)
+                action = "Cover the attack or press Take";
+            else if (_match.State == RoundState.FinishAttack)
+                action = "Add a matching rank or press Pass";
+            else
+                action = "Tap a card or drag it onto the table";
+
+            return action + "  •  Stock: " + _match.StockCount + "  •  Opponent: " + _match.Hand(Match.Opponent).Count;
+        }
+
+        private Text CreateStatus()
+        {
+            var hud = new GameObject("Round status", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
+            var rect = (RectTransform)hud.transform;
+            rect.SetParent(_canvas, false);
+            rect.anchoredPosition = new Vector2(0, HudY);
+            rect.sizeDelta = new Vector2(HudWidth, HudHeight);
+            var text = hud.GetComponent<Text>();
+            text.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+            text.fontSize = HudFontSize;
+            text.alignment = TextAnchor.MiddleCenter;
+            text.color = new Color32(18, 30, 45, 255);
+            text.raycastTarget = false;
+            return text;
+        }
     }
 }
-    
-
-    
-
-

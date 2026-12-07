@@ -1,0 +1,6 @@
+{
+    "name": "FoolGame.EditModeTests",
+    "references": ["FoolGame.Runtime"],
+    "includePlatforms": ["Editor"],
+    "optionalUnityReferences": ["TestAssemblies"]
+}

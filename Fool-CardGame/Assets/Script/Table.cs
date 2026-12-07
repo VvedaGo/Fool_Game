@@ -1,16 +1,15 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.EventSystems;
 
-public class Table : MonoBehaviour, IDropHandler
+namespace FoolGame
 {
-    
-    public void OnDrop(PointerEventData eventData)
+    [RequireComponent(typeof(RectTransform))]
+    public sealed class Table : MonoBehaviour
     {
-        Card card = eventData.pointerDrag.GetComponent<Card>();
-        if (card)
+        public bool Contains(PointerEventData eventData)
         {
-            card.DefaultParent = transform;
-            card.needForBeat = true;
+            return RectTransformUtility.RectangleContainsScreenPoint((RectTransform)transform,
+                eventData.position, eventData.pressEventCamera);
         }
     }
 }
